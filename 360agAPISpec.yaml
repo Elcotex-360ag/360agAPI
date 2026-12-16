@@ -436,7 +436,7 @@ paths:
                                 product_latest_date: null
                                 product_latest_date_year: null
                                 product_latest_growth_stage: "Before crop emergence"
-                                product_latest_growth_stage_standard_id: null
+                                product_latest_growth_stage_standard_id: 123
                                 product_timed_max_application_rate: 1.5
                                 product_timed_max_total_dose: 1.5
                                 product_timed_max_treatments: null
@@ -446,7 +446,7 @@ paths:
                         product_crop_qualifier: null
                         eamu_number: null
                         product_max_total_dose: null
-                        product_max_total_dose_period: null
+                        product_max_total_dose_period: 365
                         product_max_treatments: null
                         product_max_treatments_period: null
                         product_app_interval: null
@@ -463,11 +463,11 @@ paths:
                               - product_earliest_date: null
                                 product_earliest_date_year: null
                                 product_earliest_growth_stage: "Stubble"
-                                product_earliest_growth_stage_standard_id: null
+                                product_earliest_growth_stage_standard_id: 630
                                 product_latest_date: null
                                 product_latest_date_year: null
                                 product_latest_growth_stage: "Stubble"
-                                product_latest_growth_stage_standard_id: null
+                                product_latest_growth_stage_standard_id: 630
                                 product_timed_max_application_rate: 5
                                 product_timed_max_total_dose: 5
                                 product_timed_max_treatments: null
@@ -478,11 +478,11 @@ paths:
                               - product_earliest_date: null
                                 product_earliest_date_year: null
                                 product_earliest_growth_stage: "Stubble"
-                                product_earliest_growth_stage_standard_id: null
+                                product_earliest_growth_stage_standard_id: 630
                                 product_latest_date: null
                                 product_latest_date_year: null
                                 product_latest_growth_stage: "Stubble"
-                                product_latest_growth_stage_standard_id: null
+                                product_latest_growth_stage_standard_id: 630
                                 product_timed_max_application_rate: 1.5
                                 product_timed_max_total_dose: 1.5
                                 product_timed_max_treatments: null
@@ -492,7 +492,7 @@ paths:
                         product_crop_qualifier: "destruction"
                         eamu_number: null
                         product_max_total_dose: 5
-                        product_max_total_dose_period: null
+                        product_max_total_dose_period: 365
                         product_max_treatments: null
                         product_max_treatments_period: null
                         product_app_interval: null
