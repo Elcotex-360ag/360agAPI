@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: 360ag CP Authorisations API
-  version: 1.2.0
+  version: 1.2.1
   description: |
     API for retrieving crop protection and adjuvant authorisations, restrictions, and mapping data.
 
@@ -127,13 +127,7 @@ paths:
       description: |
         Returns the full, detailed hierarchy of restrictions, buffers, and active ingredients (including Adjuvants) for the specified crop(s).
 
-        This is version 1. It lists a crop entry's timed restrictions in one flat `product_timed_restriction_details` array. Version 2 (`/product_restrictions_by_crop_v2`) returns the same products and crop entries, with the timed restrictions grouped into options.
-
-        **Timed restrictions in version 1**
-        - Version 1 cannot show which timings are alternatives when a crop entry mixes OR with AND (for example "a AND b, OR c"). Version 2 can.
-        - A timing that belongs to more than one option is listed once.
-        - `product_exclusive_timed_restrictions` is the value we store for the crop entry. It is true when the entry's timings are alternatives. Entries read before options were introduced keep the value they were read with, which is often null.
-        - Version 1 has no timed harvest or planting interval. Where the timings give different intervals, the crop-wide `product_harvest_interval` or `product_planting_interval` holds the longest of them.
+        This is version 1. Version 2 (`/product_restrictions_by_crop_v2`) returns the same products and crop entries, with each crop entry's timed restrictions grouped into options.
       operationId: getProductRestrictionsByCrop
       requestBody:
         required: true
@@ -276,28 +270,9 @@ paths:
     post:
       summary: Get detailed product restrictions by crop (version 2, timing options)
       description: |
-        Returns the same request, products and crop entries as `/product_restrictions_by_crop` (version 1). The difference is in each crop entry's timed restrictions: they are grouped into **options**, in `options[]`, instead of one flat `product_timed_restriction_details` array. `product_exclusive_timed_restrictions` is not returned. More than one option means the options are alternatives.
+        Returns the same products and crop entries as `/product_restrictions_by_crop` (version 1), for the same request. In version 2, each crop entry's timed restrictions are grouped into `options`. When an entry has more than one option, the options are alternatives. `product_exclusive_timed_restrictions` is not returned.
 
-        **How the limits combine**
-
-        A product label can give one crop several rows, joined by AND, OR or AND/OR, or rules in its specific restrictions that split or replace those rows. We read each label into options and timings, and the limits combine like this:
-
-        1. **Options are alternatives.** A crop entry with more than one option is used under one of them. With one option there is nothing to choose.
-        2. **Each application is made under one timing of the chosen option.** It must fall within that timing's window (earliest and latest date or growth stage, or its timed harvest or planting interval) and meet that timing's limits.
-        3. **The crop-wide limits apply to every application, together.** The limits on the crop entry itself (total dose, number of treatments, intervals, concentration, water rate) apply across every application made under the chosen option.
-        4. **Timings in one option may overlap.** An application in the overlap is made under one of them, as its use decides (for example in-furrow at planting or a later foliar spray). The limits of overlapping timings do not add together.
-        5. **Separate crop entries stay separate.** Crops or situations with different qualifiers (protected and outdoor, for example) are separate crop entries, each with its own options.
-
-        HSE does not state this rule, and labels are not fully consistent with each other, particularly across years. It is the reading that fits the most labels without inventing dates or growth stages the label does not give. Conditions on the order of applications ("the first application at 0.8 l/ha") and on the target ("when weeds have 2–5 leaves") are not captured as timings: they remain in `specific_restriction_statements`.
-
-        **Ordering and numbering**
-        - Options are in option order. Timings within an option are in the order they were read from the label.
-        - `option` is a number from 1. Options usually run 1, 2, 3…, but a number can be skipped.
-        - A timing that belongs to more than one option (a AND (b OR c)) appears in each of them.
-        - A crop entry with no timings has `options: []`.
-        - The order of products, crop entries and the other arrays is not fixed, as in version 1.
-
-        **Timed intervals.** Each timing carries the version 1 timed fields plus `product_timed_harvest_interval` and `product_timed_planting_interval`, in days. They are set where the options give different intervals, and are null when the crop-wide interval applies. Where they are set, the crop-wide interval holds the longest of them.
+        Each timing has the version 1 timed fields plus `product_timed_harvest_interval` and `product_timed_planting_interval`, in days.
       operationId: getProductRestrictionsByCropV2
       requestBody:
         required: true
@@ -310,11 +285,7 @@ paths:
               date: "2026-12-16"
       responses:
         '200':
-          description: |
-            Successful response. The example is from a live request for Wheat, Winter (`crop_id` 16) on 2026-12-16, cut down to two products and to the fields that differ from version 1. `product_active`, `adjuvant_crop_restrictions`, `active_group`, the buffers, `LERAP_eligible`, `low_drift_nozzle` and the statements are returned exactly as in version 1 and are left out here.
-
-            - **Metfin 90**: a label row allowing two treatments up to GS 71, with only one application before GS 29, read as two timings in one option.
-            - **Roundup Biactive**: three crop entries reach Wheat, Winter. On the wheat entry the two timings apply together (one option). On the stubble entry (All edible crops) the two timings are alternatives: 5 l/ha up to 5 days before drilling or planting, or 1.5 l/ha up to 2 days before. The destruction entry has a single timing.
+          description: Successful response.
           content:
             application/json:
               schema:
@@ -324,201 +295,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/DetailedProductV2'
-              example:
-                data:
-                  - mapp_number: "18910"
-                    product_name: "Metfin 90"
-                    extent_of_authorisation: "UK"
-                    marketing_company: "Clayton Plant Protection (UK) Limited"
-                    formulation: "Emulsifiable concentrate"
-                    first_issue_date: "2026-10-20"
-                    expiry_date: "2027-03-15"
-                    final_use: "2028-09-15"
-                    final_sale_distributor: "2027-09-15"
-                    field_of_use: "Fungicide"
-                    field_of_use_list:
-                      - "Fungicide"
-                    product_application_units: "l/ha"
-                    crop_qualifier_restrictions:
-                      - client_crop_id: 16
-                        product_crop_qualifier: null
-                        eamu_number: null
-                        product_max_total_dose: 2
-                        product_max_total_dose_period: null
-                        product_max_treatments: null
-                        product_max_treatments_period: null
-                        product_app_interval: 21
-                        product_harvest_interval: null
-                        product_grazing_interval: null
-                        product_forage_interval: null
-                        product_planting_interval: null
-                        product_max_concentration_percent: null
-                        'product_min_water_rate_l-ha': null
-                        target_organisms: []
-                        options:
-                          - option: 1
-                            product_timed_restriction_details:
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: null
-                                product_earliest_growth_stage_standard_id: null
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "Before GS 29 (end of tillering)"
-                                product_latest_growth_stage_standard_id: null
-                                product_timed_max_application_rate: 1
-                                product_timed_max_total_dose: null
-                                product_timed_max_treatments: 1
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: null
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: "GS 29 (end of tillering)"
-                                product_earliest_growth_stage_standard_id: null
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "Up to and including GS 71 (caryopsis watery ripe stage)"
-                                product_latest_growth_stage_standard_id: null
-                                product_timed_max_application_rate: 1
-                                product_timed_max_total_dose: null
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: null
-                  - mapp_number: "21222"
-                    product_name: "Roundup Biactive"
-                    extent_of_authorisation: "Great Britain"
-                    marketing_company: "Bayer CropScience Ltd"
-                    formulation: "Soluble concentrate"
-                    first_issue_date: "2025-01-22"
-                    expiry_date: "2099-09-09"
-                    final_use: "2099-09-09"
-                    final_sale_distributor: "2099-09-09"
-                    field_of_use: "Herbicide"
-                    field_of_use_list:
-                      - "Herbicide"
-                    product_application_units: "l/ha"
-                    crop_qualifier_restrictions:
-                      - client_crop_id: 16
-                        product_crop_qualifier: null
-                        eamu_number: null
-                        product_max_total_dose: null
-                        product_max_total_dose_period: null
-                        product_max_treatments: null
-                        product_max_treatments_period: null
-                        product_app_interval: null
-                        product_harvest_interval: 7
-                        product_grazing_interval: null
-                        product_forage_interval: null
-                        product_planting_interval: null
-                        product_max_concentration_percent: null
-                        'product_min_water_rate_l-ha': null
-                        target_organisms: []
-                        options:
-                          - option: 1
-                            product_timed_restriction_details:
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: null
-                                product_earliest_growth_stage_standard_id: null
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: null
-                                product_latest_growth_stage_standard_id: null
-                                product_timed_max_application_rate: 4
-                                product_timed_max_total_dose: 4
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: null
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: null
-                                product_earliest_growth_stage_standard_id: null
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "Before crop emergence"
-                                product_latest_growth_stage_standard_id: 123
-                                product_timed_max_application_rate: 1.5
-                                product_timed_max_total_dose: 1.5
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: null
-                      - client_crop_id: 16
-                        product_crop_qualifier: null
-                        eamu_number: null
-                        product_max_total_dose: null
-                        product_max_total_dose_period: 365
-                        product_max_treatments: null
-                        product_max_treatments_period: null
-                        product_app_interval: null
-                        product_harvest_interval: null
-                        product_grazing_interval: null
-                        product_forage_interval: null
-                        product_planting_interval: 5
-                        product_max_concentration_percent: null
-                        'product_min_water_rate_l-ha': null
-                        target_organisms: []
-                        options:
-                          - option: 1
-                            product_timed_restriction_details:
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: "Stubble"
-                                product_earliest_growth_stage_standard_id: 630
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "Stubble"
-                                product_latest_growth_stage_standard_id: 630
-                                product_timed_max_application_rate: 5
-                                product_timed_max_total_dose: 5
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: 5
-                          - option: 2
-                            product_timed_restriction_details:
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: "Stubble"
-                                product_earliest_growth_stage_standard_id: 630
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "Stubble"
-                                product_latest_growth_stage_standard_id: 630
-                                product_timed_max_application_rate: 1.5
-                                product_timed_max_total_dose: 1.5
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: 2
-                      - client_crop_id: 16
-                        product_crop_qualifier: "destruction"
-                        eamu_number: null
-                        product_max_total_dose: 5
-                        product_max_total_dose_period: 365
-                        product_max_treatments: null
-                        product_max_treatments_period: null
-                        product_app_interval: null
-                        product_harvest_interval: null
-                        product_grazing_interval: null
-                        product_forage_interval: null
-                        product_planting_interval: null
-                        product_max_concentration_percent: null
-                        'product_min_water_rate_l-ha': null
-                        target_organisms: []
-                        options:
-                          - option: 1
-                            product_timed_restriction_details:
-                              - product_earliest_date: null
-                                product_earliest_date_year: null
-                                product_earliest_growth_stage: null
-                                product_earliest_growth_stage_standard_id: null
-                                product_latest_date: null
-                                product_latest_date_year: null
-                                product_latest_growth_stage: "(before sowing/planting)"
-                                product_latest_growth_stage_standard_id: null
-                                product_timed_max_application_rate: 5
-                                product_timed_max_total_dose: null
-                                product_timed_max_treatments: null
-                                product_timed_harvest_interval: null
-                                product_timed_planting_interval: null
         '400':
           $ref: '#/components/responses/BadRequestError'
         '401':
@@ -786,14 +562,13 @@ components:
         product_exclusive_timed_restrictions:
           type: boolean
           nullable: true
-          description: True when the crop entry's timings are alternatives. This is the stored value; entries read before timing options were introduced keep the value they were read with, which is often null. It cannot describe an entry that mixes OR with AND; use version 2's `options` for that.
+          description: True when the crop entry's timings are alternatives.
         target_organisms:
           type: array
           items:
             type: string
         product_timed_restriction_details:
           type: array
-          description: The crop entry's timed restrictions. A timing that belongs to more than one option is listed once.
           items:
             $ref: '#/components/schemas/ProductTimedRestriction'
 
@@ -966,21 +741,21 @@ components:
             type: string
         options:
           type: array
-          description: The crop entry's timing options, in option order. More than one option means the options are alternatives - the product is used under one of them. Empty when the entry has no timed restrictions.
+          description: The crop entry's timing options. More than one option means the options are alternatives. Empty when the entry has no timed restrictions.
           items:
             $ref: '#/components/schemas/TimingOption'
 
     TimingOption:
       type: object
-      description: One option of a crop entry. Each application is made under one of its timings, meets that timing's limits, and meets the crop entry's crop-wide limits.
+      description: One option of a crop entry, a group of timings.
       properties:
         option:
           type: integer
-          description: The option number, from 1. Options usually run 1, 2, 3, but a number can be skipped.
+          description: The option number, from 1.
           example: 1
         product_timed_restriction_details:
           type: array
-          description: The option's timings, in the order they were read from the label. A timing that belongs to more than one option appears in each.
+          description: The option's timings.
           items:
             $ref: '#/components/schemas/ProductTimedRestrictionV2'
 
@@ -993,11 +768,11 @@ components:
             product_timed_harvest_interval:
               type: integer
               nullable: true
-              description: Days before harvest, where the options give different harvest intervals; it takes the place of a latest growth stage. Null when the crop-wide product_harvest_interval applies.
+              description: Days before harvest, for this timing. Null when the crop-wide product_harvest_interval applies.
             product_timed_planting_interval:
               type: integer
               nullable: true
-              description: Days before drilling or planting the next crop, where the options give different planting intervals. Null when the crop-wide product_planting_interval applies.
+              description: Days before drilling or planting the next crop, for this timing. Null when the crop-wide product_planting_interval applies.
 
     AdjuvantCropRestrictionGroup:
       type: object
